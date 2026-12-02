@@ -269,8 +269,8 @@
 </head>
 <body class="font-sans antialiased min-h-screen flex flex-col items-center justify-center selection:bg-gold-400/30 selection:text-olive-900">
 
-    <!-- Música de fondo de la invitación (extraída del video, sin los primeros 10s) -->
-    <audio id="bg-music" src="musica.mp3" preload="auto" autoplay loop playsinline></audio>
+    <!-- Música de fondo de la invitación (extraída del video, sin los primeros 15s) -->
+    <audio id="bg-music" src="musica.mp3" preload="auto" loop playsinline></audio>
 
     <!-- Canvas de partículas doradas flotantes y destellos de celebración -->
     <canvas id="gold-particles" aria-hidden="true"></canvas>
@@ -349,7 +349,7 @@
                         </svg>
                     </button>
                     <p class="text-[11px] text-olive-700/80">
-                        Toca para abrir tu invitación
+                        Toca para abrir tu invitación con música ♪
                     </p>
                 </div>
             </div>
@@ -1026,7 +1026,8 @@
 
             /* ---------------------------------------------------------
              * 7.5. MÚSICA DE FONDO — AUDIO LOCAL MP3 (musica.mp3)
-             *      Autoplay al cargar + desbloqueo en primer toque móvil
+             *      Autoplay cuando el navegador lo permite + inicio
+             *      garantizado al primer toque (iOS / Android / WhatsApp)
              * --------------------------------------------------------- */
             const bgMusic = document.getElementById('bg-music');
             const musicToggleBtn = document.getElementById('music-toggle-btn');
@@ -1037,11 +1038,12 @@
 
             if (bgMusic) {
                 bgMusic.volume = 0.75;
-                bgMusic.addEventListener('play', () => updateMusicUI(true));
-                bgMusic.addEventListener('pause', () => updateMusicUI(false));
-                bgMusic.addEventListener('error', () => {
-                    updateMusicUI(false);
+                bgMusic.addEventListener('playing', () => {
+                    updateMusicUI(true);
+                    removeAutoplayUnlockListeners();
                 });
+                bgMusic.addEventListener('pause', () => updateMusicUI(false));
+                bgMusic.addEventListener('error', () => updateMusicUI(false));
             }
 
             function updateMusicUI(playing) {
@@ -1053,7 +1055,7 @@
             }
 
             function removeAutoplayUnlockListeners() {
-                ['pointerdown', 'touchstart', 'click', 'keydown'].forEach((evt) => {
+                ['click', 'touchend', 'keydown'].forEach((evt) => {
                     document.removeEventListener(evt, unlockAutoplayOnGesture, true);
                 });
             }
@@ -1061,6 +1063,7 @@
             function startInvitationMusic(showFeedback) {
                 if (!bgMusic) return;
                 userPausedManually = false;
+                bgMusic.muted = false;
                 bgMusic.volume = 0.75;
                 const playPromise = bgMusic.play();
                 if (playPromise && typeof playPromise.then === 'function') {
@@ -1092,7 +1095,8 @@
             }
 
             function attemptAutoPlay() {
-                if (!bgMusic || userPausedManually || !bgMusic.paused) return;
+                if (!bgMusic || userPausedManually || isMusicPlaying) return;
+                bgMusic.muted = false;
                 bgMusic.volume = 0.75;
                 const p = bgMusic.play();
                 if (p && typeof p.then === 'function') {
@@ -1100,26 +1104,27 @@
                         updateMusicUI(true);
                         removeAutoplayUnlockListeners();
                     }).catch(() => {
-                        // El navegador bloqueó el autoplay con sonido: queda listo para el primer toque
+                        // Política de autoplay del navegador: sonará al primer toque/clic
                     });
                 }
             }
 
             function unlockAutoplayOnGesture(e) {
-                if (userPausedManually) {
+                if (userPausedManually || isMusicPlaying) {
                     removeAutoplayUnlockListeners();
                     return;
                 }
-                // Si el usuario tocó directamente el botón de música, su propio listener lo maneja
                 if (musicToggleBtn && musicToggleBtn.contains(e.target)) return;
-                attemptAutoPlay();
+                startInvitationMusic(false);
             }
 
-            ['pointerdown', 'touchstart', 'click', 'keydown'].forEach((evt) => {
+            // Solo usar gestos que iOS Safari / Android Chrome / WhatsApp WebView
+            // reconocen oficialmente como activación válida de audio
+            ['click', 'touchend', 'keydown'].forEach((evt) => {
                 document.addEventListener(evt, unlockAutoplayOnGesture, true);
             });
 
-            // Intentar reproducir apenas cargue el DOM y apenas lleguen los primeros datos del audio
+            // Intentar reproducir automáticamente si el navegador lo permite
             attemptAutoPlay();
             if (bgMusic) {
                 bgMusic.addEventListener('loadeddata', attemptAutoPlay, { once: true });
