@@ -1,0 +1,10 @@
+# Archivos fuente pesados o duplicados que no se necesitan en producción
+*.mp4
+*.webp
+invitaci_n_virtual_andy_yherko.html
+
+# Archivos temporales del sistema y scripts locales
+.DS_Store
+Thumbs.db
+*.py
+__pycache__/
